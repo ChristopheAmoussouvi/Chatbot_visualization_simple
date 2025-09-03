@@ -1,0 +1,15 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Create Chatbot Files",
+			"type": "shell",
+			"command": "python",
+			"args": [
+				"-c",
+				"print('Creating chatbot application files...')"
+			],
+			"group": "build"
+		}
+	]
+}
