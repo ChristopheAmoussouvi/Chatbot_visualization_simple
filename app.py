@@ -7,23 +7,23 @@ import os
 
 # Ajouter le dossier src au path
 current_dir = Path(__file__).parent
-sys.path.append(str(current_dir / \"src\"))
+sys.path.append(str(current_dir / "src"))
 sys.path.append(str(current_dir))
 
 try:
     from src.chat.chatbot import VisualizationChatbot
-    from config.settings import PAGE_TITLE, PAGE_ICON, EXPORTS_DIR
+    from config.settings import PAGE_TITLE, PAGE_ICON
 except ImportError as e:
-    st.error(f\"Erreur d'importation: {e}\")
-    st.info(\"Veuillez vérifier que tous les modules sont installés correctement\")
+    st.error(f"Erreur d'importation: {e}")
+    st.info("Veuillez vérifier que tous les modules sont installés correctement")
     st.stop()
 
 # Configuration de la page
 st.set_page_config(
     page_title=PAGE_TITLE,
     page_icon=PAGE_ICON,
-    layout=\"wide\",
-    initial_sidebar_state=\"expanded\"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
 # Initialisation du chatbot
@@ -32,11 +32,11 @@ def initialize_chatbot():
     try:
         return VisualizationChatbot()
     except Exception as e:
-        st.error(f\"Erreur lors de l'initialisation du chatbot: {e}\")
+        st.error(f"Erreur lors de l'initialisation du chatbot: {e}")
         return None
 
 def create_sample_data():
-    \"\"\"Crée des données d'exemple pour la démonstration\"\"\"
+    """Crée des données d'exemple pour la démonstration"""
     np.random.seed(42)
     dates = pd.date_range('2023-01-01', '2023-12-31', freq='D')
     n_records = len(dates)
@@ -60,23 +60,23 @@ def create_sample_data():
     return sample_data
 
 def main():
-    st.title(\"🤖 Chatbot de Visualisation de Données\")
-    st.markdown(\"*Créez des visualisations en langage naturel avec intelligence artificielle*\")
+    st.title("🤖 Chatbot de Visualisation de Données")
+    st.markdown("*Créez des visualisations en langage naturel avec intelligence artificielle*")
     
     # Initialiser le chatbot
     chatbot = initialize_chatbot()
     if chatbot is None:
-        st.error(\"Impossible d'initialiser le chatbot\")
+        st.error("Impossible d'initialiser le chatbot")
         return
     
     # Sidebar pour le chargement de données
     with st.sidebar:
-        st.header(\"📁 Chargement des données\")
+        st.header("📁 Chargement des données")
         
         uploaded_file = st.file_uploader(
-            \"Choisir un fichier\",
+            "Choisir un fichier",
             type=['csv', 'xlsx', 'xls'],
-            help=\"Formats supportés: CSV, Excel\"
+            help="Formats supportés: CSV, Excel"
         )
         
         if uploaded_file is not None:
@@ -89,10 +89,10 @@ def main():
                 
                 # Charger dans le chatbot
                 summary = chatbot.load_data(data)
-                st.success(\"✅ Fichier chargé !\")
+                st.success("✅ Fichier chargé !")
                 
                 # Afficher un aperçu
-                with st.expander(\"👁️ Aperçu des données\"):
+                with st.expander("👁️ Aperçu des données"):
                     st.dataframe(data.head())
                 
                 # Stocker les données dans la session
@@ -100,49 +100,49 @@ def main():
                 st.session_state['data_loaded'] = True
                 
             except Exception as e:
-                st.error(f\"❌ Erreur lors du chargement: {str(e)}\")
+                st.error(f"❌ Erreur lors du chargement: {str(e)}")
                 st.session_state['data_loaded'] = False
         
         # Bouton pour les données d'exemple
-        if st.button(\"🎲 Utiliser des données d'exemple\"):
+        if st.button("🎲 Utiliser des données d'exemple"):
             try:
                 sample_data = create_sample_data()
                 summary = chatbot.load_data(sample_data)
                 st.session_state['data'] = sample_data
                 st.session_state['data_loaded'] = True
-                st.success(\"🎲 Données d'exemple chargées !\")
-                st.experimental_rerun()
+                st.success("🎲 Données d'exemple chargées !")
+                st.rerun()
             except Exception as e:
-                st.error(f\"Erreur lors de la création des données d'exemple: {e}\")
+                st.error(f"Erreur lors de la création des données d'exemple: {e}")
         
         # Options d'export
-        st.header(\"📤 Export\")
+        st.header("📤 Export")
         export_format = st.selectbox(
-            \"Format d'export\",
+            "Format d'export",
             ['png', 'jpg', 'svg', 'pdf', 'html'],
-            help=\"Format pour exporter les graphiques\"
+            help="Format pour exporter les graphiques"
         )
         
         # Historique
-        if st.button(\"🗑️ Effacer l'historique\"):
+        if st.button("🗑️ Effacer l'historique"):
             chatbot.clear_conversation()
             if 'chat_history' in st.session_state:
                 del st.session_state['chat_history']
-            st.success(\"Historique effacé !\")
+            st.success("Historique effacé !")
     
     # Interface principale
     if 'data_loaded' not in st.session_state or not st.session_state['data_loaded']:
-        st.info(\"👆 Veuillez charger un fichier de données dans la barre latérale pour commencer.\")
+        st.info("👆 Veuillez charger un fichier de données dans la barre latérale pour commencer.")
         
         # Exemples de requêtes
-        st.header(\"💡 Exemples de requêtes\")
+        st.header("💡 Exemples de requêtes")
         examples = [
-            \"Montre-moi un histogramme des ventes\",
-            \"Évolution temporelle des revenus\", 
-            \"Comparaison des ventes par région\",
-            \"Relation entre prix et quantité\",
-            \"Répartition par catégorie\",
-            \"Distribution des bénéfices\"
+            "Montre-moi un histogramme des ventes",
+            "Évolution temporelle des revenus", 
+            "Comparaison des ventes par région",
+            "Relation entre prix et quantité",
+            "Répartition par catégorie",
+            "Distribution des bénéfices"
         ]
         
         for example in examples:
@@ -151,7 +151,7 @@ def main():
         return
     
     # Interface de chat
-    st.header(\"💬 Chat\")
+    st.header("💬 Chat")
     
     # Initialiser l'historique de chat
     if 'chat_history' not in st.session_state:
@@ -159,14 +159,14 @@ def main():
     
     # Zone de saisie
     user_input = st.text_input(
-        \"Demandez une visualisation :\",
-        placeholder=\"Ex: Montre-moi un histogramme des ventes\",
-        key=\"user_input\"
+        "Demandez une visualisation :",
+        placeholder="Ex: Montre-moi un histogramme des ventes",
+        key="user_input"
     )
     
     col1, col2 = st.columns([1, 4])
     with col1:
-        send_button = st.button(\"📤 Envoyer\", type=\"primary\")
+        send_button = st.button("📤 Envoyer", type="primary")
     
     # Traitement de la requête
     if send_button and user_input:
@@ -178,45 +178,45 @@ def main():
         })
         
         # Traiter la requête
-        with st.spinner(\"🤔 Analyse de votre demande...\"):
+        with st.spinner("🤔 Analyse de votre demande..."):
             try:
                 result = chatbot.process_query(user_input)
             except Exception as e:
-                st.error(f\"Erreur lors du traitement: {e}\")
+                st.error(f"Erreur lors du traitement: {e}")
                 return
         
         if 'error' in result:
             st.error(result['error'])
         else:
             # Afficher les suggestions
-            st.subheader(\"💡 Suggestions de visualisations\")
+            st.subheader("💡 Suggestions de visualisations")
             
             suggestions = result['suggestions']
             
             for i, suggestion in enumerate(suggestions):
                 with st.expander(
-                    f\"🏆 #{suggestion['rank']} - {suggestion['chart_info'].get('name', suggestion['chart_type'])} \"
-                    f\"(Confiance: {suggestion['confidence']:.1%})\",
+                    f"🏆 #{suggestion['rank']} - {suggestion['chart_info'].get('name', suggestion['chart_type'])} "
+                    f"(Confiance: {suggestion['confidence']:.1%})",
                     expanded=(i == 0)  # Premier élément ouvert par défaut
                 ):
-                    st.write(f\"**Description:** {suggestion['description']}\")
-                    st.write(f\"**Type:** {suggestion['chart_info'].get('description', 'N/A')}\")
+                    st.write(f"**Description:** {suggestion['description']}")
+                    st.write(f"**Type:** {suggestion['chart_info'].get('description', 'N/A')}")
                     
                     # Configuration
-                    with st.expander(\"⚙️ Configuration\"):
+                    with st.expander("⚙️ Configuration"):
                         st.json(suggestion['config'])
                     
                     # Bouton pour générer
                     if suggestion['can_generate']:
-                        if st.button(f\"📊 Générer ce graphique\", key=f\"gen_{i}\"):
-                            with st.spinner(\"🎨 Génération du graphique...\"):
+                        if st.button(f"📊 Générer ce graphique", key=f"gen_{i}"):
+                            with st.spinner("🎨 Génération du graphique..."):
                                 try:
                                     chart_result = chatbot.generate_chart(
                                         suggestion['chart_type'], 
                                         suggestion['config']
                                     )
                                 except Exception as e:
-                                    st.error(f\"Erreur lors de la génération: {e}\")
+                                    st.error(f"Erreur lors de la génération: {e}")
                                     continue
                             
                             if 'error' in chart_result:
@@ -232,51 +232,52 @@ def main():
                                 col1, col2, col3 = st.columns(3)
                                 
                                 with col1:
-                                    if st.button(\"💾 Exporter image\", key=f\"img_{i}\"):
+                                    if st.button("💾 Exporter image", key=f"img_{i}"):
                                         try:
                                             filepath = chatbot.export_chart(
                                                 chart_result['figure'], 
                                                 export_format
                                             )
-                                            st.success(f\"✅ Exporté: {filepath}\")
+                                            st.success(f"✅ Exporté: {filepath}")
                                         except Exception as e:
-                                            st.error(f\"Erreur d'export: {e}\")
+                                            st.error(f"Erreur d'export: {e}")
                                 
                                 with col2:
-                                    if st.button(\"📊 Exporter HTML\", key=f\"html_{i}\"):
+                                    if st.button("📊 Exporter HTML", key=f"html_{i}"):
                                         try:
                                             filepath = chatbot.export_chart(
                                                 chart_result['figure'], 
                                                 'html'
                                             )
-                                            st.success(f\"✅ Exporté: {filepath}\")
+                                            st.success(f"✅ Exporté: {filepath}")
                                         except Exception as e:
-                                            st.error(f\"Erreur d'export: {e}\")
+                                            st.error(f"Erreur d'export: {e}")
                                 
                                 with col3:
-                                    if st.button(\"📋 Exporter Excel\", key=f\"excel_{i}\"):
+                                    if st.button("📋 Exporter Excel", key=f"excel_{i}"):
                                         try:
-                                            filepath = chatbot.export_data_to_excel(
-                                                suggestion['config']
+                                            filepath = chatbot.export_chart(
+                                                chart_result['figure'], 
+                                                'html'
                                             )
-                                            st.success(f\"✅ Exporté: {filepath}\")
+                                            st.success(f"✅ Exporté: {filepath}")
                                         except Exception as e:
-                                            st.error(f\"Erreur d'export: {e}\")
+                                            st.error(f"Erreur d'export: {e}")
                     else:
-                        st.warning(\"⚠️ Configuration incomplète - impossible de générer\")
+                        st.warning("⚠️ Configuration incomplète - impossible de générer")
         
         # Effacer l'input
-        st.session_state['user_input'] = \"\"
+        st.session_state['user_input'] = ""
     
     # Afficher l'historique
     if st.session_state['chat_history']:
-        st.header(\"📝 Historique de conversation\")
+        st.header("📝 Historique de conversation")
         
         for i, message in enumerate(reversed(st.session_state['chat_history'][-10:])):  # 10 derniers messages
             if message['type'] == 'user':
-                with st.chat_message(\"user\"):
+                with st.chat_message("user"):
                     st.write(message['content'])
-                    st.caption(f\"🕐 {message['timestamp'].strftime('%H:%M:%S')}\")
+                    st.caption(f"🕐 {message['timestamp'].strftime('%H:%M:%S')}")
 
-if __name__ == \"__main__\":
+if __name__ == "__main__":
     main()

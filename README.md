@@ -24,22 +24,7 @@ Ce chatbot permet de créer des visualisations de données en langage naturel sa
 ✅ **Interface conversationnelle** intuitive  
 ✅ **Données d'exemple** pour tester  
 
-## 🚀 Installation
 
-\\\ash
-# Cloner le projet
-git clone [votre-repo]
-cd chatbot-visualization-simple
-
-# Installer les dépendances
-pip install -r requirements.txt
-
-# Télécharger les données NLTK (optionnel)
-python -c \"import nltk; nltk.download('stopwords'); nltk.download('punkt')\"
-
-# Lancer l'application
-streamlit run app.py
-\\\
 
 ## 📊 Types de visualisations supportées
 

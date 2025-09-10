@@ -1,80 +1,125 @@
-﻿import pandas as pd
-import plotly.graph_objects as go
+﻿import plotly.graph_objects as go
+import plotly.io as pio
+import pandas as pd
+import openpyxl
+from openpyxl.drawing.image import Image as OpenpyxlImage
+from openpyxl.utils.dataframe import dataframe_to_rows
 import io
 import base64
+from typing import Dict, Any, Optional
 from pathlib import Path
-from typing import Optional
-import datetime
 
 class ExportHandler:
-    def __init__(self, exports_dir: Path):
-        self.exports_dir = exports_dir
-        self.exports_dir.mkdir(exist_ok=True)
-    
-    def export_chart_as_image(self, fig: go.Figure, format: str = 'png', 
-                            filename: Optional[str] = None) -> str:
-        \"\"\"Exporte le graphique en image\"\"\"
-        if not filename:
-            timestamp = datetime.datetime.now().strftime(\"%Y%m%d_%H%M%S\")
-            filename = f\"chart_{timestamp}.{format}\"
+    def __init__(self):
+        self.export_formats = ['png', 'jpg', 'pdf', 'html', 'svg']
         
-        filepath = self.exports_dir / filename
-        
+    def export_image(self, fig: go.Figure, filepath: str, format: str = 'png', 
+                    width: int = 800, height: int = 600) -> bool:
+        """Exporte le graphique en image"""
         try:
-            # Export avec Plotly
-            fig.write_image(str(filepath), format=format, width=800, height=600)
+            if format.lower() not in ['png', 'jpg', 'jpeg', 'pdf', 'svg']:
+                raise ValueError(f"Format '{format}' non supporté")
+                
+            pio.write_image(fig, filepath, format=format, width=width, height=height)
+            return True
         except Exception as e:
-            # Fallback en HTML si kaleido n'est pas disponible
-            if format == 'png':
-                html_path = self.export_chart_as_html(fig, filename.replace('.png', '.html'))
-                return f\"Exporté en HTML (kaleido requis pour PNG): {html_path}\"
-            raise e
-        
-        return str(filepath)
+            print(f"Erreur lors de l'export image: {e}")
+            return False
     
-    def export_chart_as_html(self, fig: go.Figure, filename: Optional[str] = None) -> str:
-        \"\"\"Exporte le graphique en HTML interactif\"\"\"
-        if not filename:
-            timestamp = datetime.datetime.now().strftime(\"%Y%m%d_%H%M%S\")
-            filename = f\"chart_{timestamp}.html\"
-        
-        filepath = self.exports_dir / filename
-        
-        fig.write_html(str(filepath))
-        
-        return str(filepath)
-    
-    def export_data_to_excel(self, data: pd.DataFrame, chart_config: dict,
-                           filename: Optional[str] = None) -> str:
-        \"\"\"Exporte les données utilisées pour le graphique en Excel\"\"\"
-        if not filename:
-            timestamp = datetime.datetime.now().strftime(\"%Y%m%d_%H%M%S\")
-            filename = f\"data_{timestamp}.xlsx\"
-        
-        filepath = self.exports_dir / filename
-        
-        with pd.ExcelWriter(str(filepath), engine='openpyxl') as writer:
-            # Données principales
-            data.to_excel(writer, sheet_name='Données', index=False)
-            
-            # Configuration du graphique
-            config_df = pd.DataFrame([chart_config])
-            config_df.to_excel(writer, sheet_name='Configuration', index=False)
-            
-            # Statistiques descriptives si données numériques
-            numeric_data = data.select_dtypes(include=['number'])
-            if not numeric_data.empty:
-                stats = numeric_data.describe()
-                stats.to_excel(writer, sheet_name='Statistiques')
-        
-        return str(filepath)
-    
-    def get_chart_as_base64(self, fig: go.Figure, format: str = 'png') -> str:
-        \"\"\"Convertit le graphique en base64 pour affichage web\"\"\"
+    def export_html(self, fig: go.Figure, filepath: str, include_plotlyjs: str = 'cdn') -> bool:
+        """Exporte le graphique en HTML interactif"""
         try:
-            img_bytes = fig.to_image(format=format, width=800, height=600)
+            fig.write_html(filepath, include_plotlyjs=include_plotlyjs)
+            return True
+        except Exception as e:
+            print(f"Erreur lors de l'export HTML: {e}")
+            return False
+    
+    def export_excel(self, data: pd.DataFrame, fig: go.Figure, filepath: str, 
+                    sheet_name: str = 'Données', include_chart: bool = True) -> bool:
+        """Exporte les données et le graphique vers Excel"""
+        try:
+            with pd.ExcelWriter(filepath, engine='openpyxl') as writer:
+                # Écrire les données
+                data.to_excel(writer, sheet_name=sheet_name, index=False)
+                
+                if include_chart:
+                    # Convertir le graphique en image
+                    img_bytes = pio.to_image(fig, format='png', width=800, height=600)
+                    img_stream = io.BytesIO(img_bytes)
+                    
+                    # Ajouter l'image à Excel
+                    workbook = writer.book
+                    worksheet = writer.sheets[sheet_name]
+                    
+                    # Créer une nouvelle feuille pour le graphique
+                    chart_sheet = workbook.create_sheet('Graphique')
+                    img = OpenpyxlImage(img_stream)
+                    chart_sheet.add_image(img, 'A1')
+            
+            return True
+        except Exception as e:
+            print(f"Erreur lors de l'export Excel: {e}")
+            return False
+    
+    def get_base64_image(self, fig: go.Figure, format: str = 'png', 
+                        width: int = 800, height: int = 600) -> str:
+        """Convertit le graphique en image base64 pour affichage web"""
+        try:
+            img_bytes = pio.to_image(fig, format=format, width=width, height=height)
             img_base64 = base64.b64encode(img_bytes).decode('utf-8')
-            return f\"data:image/{format};base64,{img_base64}\"
-        except:
-            # Fallback: retourner le HTML du graphique
-            return fig.to_html()
+            return f"data:image/{format};base64,{img_base64}"
+        except Exception as e:
+            print(f"Erreur lors de la conversion base64: {e}")
+            return ""
+    
+    def export_multiple_formats(self, fig: go.Figure, data: pd.DataFrame, 
+                               base_filename: str, formats: list = None, 
+                               output_dir: str = 'exports') -> Dict[str, bool]:
+        """Exporte le graphique dans plusieurs formats"""
+        if formats is None:
+            formats = ['png', 'html', 'excel']
+        
+        # Créer le dossier de sortie
+        output_path = Path(output_dir)
+        output_path.mkdir(exist_ok=True)
+        
+        results = {}
+        
+        for format_type in formats:
+            try:
+                if format_type in ['png', 'jpg', 'jpeg', 'pdf', 'svg']:
+                    filepath = output_path / f"{base_filename}.{format_type}"
+                    results[format_type] = self.export_image(fig, str(filepath), format_type)
+                    
+                elif format_type == 'html':
+                    filepath = output_path / f"{base_filename}.html"
+                    results[format_type] = self.export_html(fig, str(filepath))
+                    
+                elif format_type == 'excel':
+                    filepath = output_path / f"{base_filename}.xlsx"
+                    results[format_type] = self.export_excel(data, fig, str(filepath))
+                    
+                else:
+                    results[format_type] = False
+                    
+            except Exception as e:
+                print(f"Erreur pour le format {format_type}: {e}")
+                results[format_type] = False
+        
+        return results
+    
+    def get_export_summary(self, results: Dict[str, bool], base_filename: str) -> str:
+        """Génère un résumé des exports"""
+        successful = [fmt for fmt, success in results.items() if success]
+        failed = [fmt for fmt, success in results.items() if not success]
+        
+        summary = f"Export de '{base_filename}':\n"
+        
+        if successful:
+            summary += f"✅ Réussis: {', '.join(successful)}\n"
+        
+        if failed:
+            summary += f"❌ Échoués: {', '.join(failed)}\n"
+        
+        return summary
