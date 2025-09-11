@@ -12,7 +12,11 @@ sys.path.append(str(current_dir))
 
 try:
     from src.chat.chatbot import VisualizationChatbot
-    from config.settings import PAGE_TITLE, PAGE_ICON
+    try:
+        from config.settings import PAGE_TITLE
+    except ImportError:
+        PAGE_TITLE = "Chatbot de Visualisation de Données"  # Default title
+    PAGE_ICON = "🤖"  # Default icon if not defined in settings
 except ImportError as e:
     st.error(f"Erreur d'importation: {e}")
     st.info("Veuillez vérifier que tous les modules sont installés correctement")
@@ -59,6 +63,25 @@ def create_sample_data():
     
     return sample_data
 
+def get_column_types(data):
+    """Détermine les types de colonnes pour la sélection"""
+    numeric_cols = data.select_dtypes(include=[np.number]).columns.tolist()
+    categorical_cols = data.select_dtypes(include=['object', 'category']).columns.tolist()
+    datetime_cols = data.select_dtypes(include=['datetime64']).columns.tolist()
+    
+    return {
+        'numeric': numeric_cols,
+        'categorical': categorical_cols,
+        'datetime': datetime_cols,
+        'all': data.columns.tolist()
+    }
+
+def filter_data_by_columns(data, selected_columns):
+    """Filtre les données selon les colonnes sélectionnées"""
+    if not selected_columns:
+        return data
+    return data[selected_columns]
+
 def main():
     st.title("🤖 Chatbot de Visualisation de Données")
     st.markdown("*Créez des visualisations en langage naturel avec intelligence artificielle*")
@@ -76,6 +99,8 @@ def main():
         st.session_state['current_suggestions'] = []
     if 'show_suggestions' not in st.session_state:
         st.session_state['show_suggestions'] = False
+    if 'selected_columns' not in st.session_state:
+        st.session_state['selected_columns'] = []
     
     # Sidebar pour le chargement de données
     with st.sidebar:
@@ -123,6 +148,87 @@ def main():
             except Exception as e:
                 st.error(f"Erreur lors de la création des données d'exemple: {e}")
         
+        # Sélection des colonnes (si données chargées)
+        if st.session_state.get('data_loaded', False):
+            st.header("🔧 Sélection des colonnes")
+            
+            data = st.session_state['data']
+            column_types = get_column_types(data)
+            
+            # Options de sélection
+            selection_mode = st.radio(
+                "Mode de sélection:",
+                ["Toutes les colonnes", "Sélection manuelle", "Par type de données"]
+            )
+            
+            if selection_mode == "Toutes les colonnes":
+                st.session_state['selected_columns'] = column_types['all']
+                st.info(f"✅ {len(column_types['all'])} colonnes sélectionnées")
+                
+            elif selection_mode == "Sélection manuelle":
+                selected_cols = st.multiselect(
+                    "Choisir les colonnes:",
+                    column_types['all'],
+                    default=st.session_state.get('selected_columns', column_types['all'][:5])
+                )
+                st.session_state['selected_columns'] = selected_cols
+                
+                if selected_cols:
+                    st.success(f"✅ {len(selected_cols)} colonnes sélectionnées")
+                else:
+                    st.warning("⚠️ Aucune colonne sélectionnée")
+                    
+            elif selection_mode == "Par type de données":
+                st.write("**Colonnes disponibles par type:**")
+                
+                selected_cols = []
+                
+                if column_types['numeric']:
+                    use_numeric = st.checkbox("Colonnes numériques", value=True)
+                    if use_numeric:
+                        numeric_selection = st.multiselect(
+                            "Numériques:",
+                            column_types['numeric'],
+                            default=column_types['numeric']
+                        )
+                        selected_cols.extend(numeric_selection)
+                
+                if column_types['categorical']:
+                    use_categorical = st.checkbox("Colonnes catégorielles", value=True)
+                    if use_categorical:
+                        cat_selection = st.multiselect(
+                            "Catégorielles:",
+                            column_types['categorical'],
+                            default=column_types['categorical']
+                        )
+                        selected_cols.extend(cat_selection)
+                
+                if column_types['datetime']:
+                    use_datetime = st.checkbox("Colonnes temporelles", value=True)
+                    if use_datetime:
+                        date_selection = st.multiselect(
+                            "Temporelles:",
+                            column_types['datetime'],
+                            default=column_types['datetime']
+                        )
+                        selected_cols.extend(date_selection)
+                
+                st.session_state['selected_columns'] = list(set(selected_cols))
+                
+                if selected_cols:
+                    st.success(f"✅ {len(set(selected_cols))} colonnes sélectionnées")
+            
+            # Afficher les colonnes sélectionnées
+            if st.session_state['selected_columns']:
+                with st.expander("📋 Colonnes sélectionnées"):
+                    for col in st.session_state['selected_columns']:
+                        col_type = data[col].dtype
+                        st.write(f"• **{col}** ({col_type})")
+                        
+                # Mettre à jour les données filtrées dans le chatbot
+                filtered_data = filter_data_by_columns(data, st.session_state['selected_columns'])
+                chatbot.load_data(filtered_data)
+        
         # Options d'export
         st.header("📤 Export")
         export_format = st.selectbox(
@@ -161,8 +267,16 @@ def main():
         
         return
     
+    # Vérifier si des colonnes sont sélectionnées
+    if not st.session_state.get('selected_columns', []):
+        st.warning("⚠️ Veuillez sélectionner au moins une colonne dans la barre latérale pour continuer.")
+        return
+    
     # Interface de chat avec formulaire
     st.header("💬 Chat")
+    
+    # Afficher les colonnes utilisées
+    st.info(f"🔧 **Colonnes utilisées:** {', '.join(st.session_state['selected_columns'])}")
     
     # Formulaire pour l'input utilisateur
     with st.form("chat_form", clear_on_submit=True):
@@ -182,9 +296,16 @@ def main():
                 'timestamp': pd.Timestamp.now()
             })
             
-            # Traiter la requête
+            # Traiter la requête avec les données filtrées
             with st.spinner("🤔 Analyse de votre demande..."):
                 try:
+                    # S'assurer que le chatbot utilise les données filtrées
+                    filtered_data = filter_data_by_columns(
+                        st.session_state['data'], 
+                        st.session_state['selected_columns']
+                    )
+                    chatbot.load_data(filtered_data)
+                    
                     result = chatbot.process_query(user_input)
                     
                     if 'error' in result:
@@ -214,6 +335,20 @@ def main():
             ):
                 st.write(f"**Description:** {suggestion['description']}")
                 st.write(f"**Type:** {suggestion['chart_info'].get('description', 'N/A')}")
+                
+                # Afficher les colonnes qui seront utilisées
+                config = suggestion['config']
+                used_columns = []
+                for key, value in config.items():
+                    if isinstance(value, str) and value in st.session_state['selected_columns']:
+                        used_columns.append(f"{key}: {value}")
+                    elif isinstance(value, list):
+                        for v in value:
+                            if isinstance(v, str) and v in st.session_state['selected_columns']:
+                                used_columns.append(f"{key}: {v}")
+                
+                if used_columns:
+                    st.write(f"**Colonnes utilisées:** {', '.join(used_columns)}")
                 
                 # Configuration
                 with st.expander("⚙️ Configuration"):
